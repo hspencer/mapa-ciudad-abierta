@@ -59,7 +59,7 @@ const BASES = {
 // consulta #ask de la wiki Amereida exportada a GeoJSON) basta agregar aquí
 // una entrada: {id, nombre, url, color, visible}.
 const CAPAS = [
-  { id: 'perimetro', nombre: 'Perímetro predial (aprox)', url: 'data/perimetro.geojson', color: '#4bb3e8', visible: true },
+  { id: 'perimetro', nombre: 'Perímetro predial (aprox)', url: 'data/perimetro.geojson', color: '#4bb3e8', visible: false },
   { id: 'sitios', nombre: 'Sitios (demo, reubicar)', url: 'data/sitios-demo.geojson', color: '#e8b04b', visible: false }
 ];
 
@@ -69,9 +69,9 @@ const CAPAS = [
 // width·height en metros deben respetar el aspecto de la imagen.
 const OVERLAYS = [
   { id: 'ortofoto', nombre: 'Ortofoto dron · Vega-Bólsico', url: 'data/ortofoto-vega-bolsico.png',
-    center: [-71.503459, -32.886414], width: 966, height: 682, rotation: 0, opacity: 0.9, visible: true },
+    center: [-71.503459, -32.886414], width: 966, height: 682, rotation: 0, opacity: 0.9, visible: false },
   { id: 'plano', nombre: 'Plano general · predio', url: 'data/plano-general.png',
-    center: [-71.50034, -32.881656], width: 3292.5, height: 2533.5, rotation: -96.4, opacity: 0.7, visible: true }
+    center: [-71.50034, -32.881656], width: 3292.5, height: 2533.5, rotation: -96.4, opacity: 0.7, visible: false }
 ];
 let overlayActivo = OVERLAYS[0].id;
 
