@@ -13,8 +13,9 @@
   <div id="mapa"></div>
 
   <div id="panel">
-    <h1>Ciudad Abierta <span>· mapa 3D</span></h1>
+    <h1>Ciudad Abierta <span>· mapa 3D</span><button id="panel-toggle" aria-label="colapsar panel">–</button></h1>
 
+    <div id="panel-body">
     <section>
       <label class="titulo">Base</label>
       <div class="segmented" id="base">
@@ -31,7 +32,8 @@
     <section>
       <label class="titulo">Overlays · calzar sobre el satélite</label>
       <div id="overlays"><!-- se llena desde js/app.js --></div>
-      <div class="ayuda">Al overlay <b>activo</b> (○): <b>flechas</b> mover · <b>+ −</b> escala · <b>Q E</b> rotar · <b>C</b> copia coords a consola</div>
+      <label class="capa" style="margin-top:6px"><input type="checkbox" id="ajuste" /><span>✋ Modo ajuste (arrastrar para mover)</span></label>
+      <div class="ayuda">Clic en el nombre para <b>activar</b> (✎). Luego: <b>arrastra</b> para mover · <b>Q E</b> rotar (Mayús = 15°) · <b>+ −</b> escala · <b>flechas</b> micro-mover · <b>C</b> copia coords a la consola.</div>
     </section>
 
     <section>
@@ -40,6 +42,7 @@
     </section>
 
     <button id="reset" class="accion">↺ Vista inicial</button>
+    </div>
   </div>
 
   <div id="atribucion"></div>

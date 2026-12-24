@@ -59,6 +59,7 @@ const BASES = {
 // consulta #ask de la wiki Amereida exportada a GeoJSON) basta agregar aquí
 // una entrada: {id, nombre, url, color, visible}.
 const CAPAS = [
+  { id: 'perimetro', nombre: 'Perímetro predial (aprox)', url: 'data/perimetro.geojson', color: '#4bb3e8', visible: true },
   { id: 'sitios', nombre: 'Sitios (demo, reubicar)', url: 'data/sitios-demo.geojson', color: '#e8b04b', visible: false }
 ];
 
@@ -70,7 +71,7 @@ const OVERLAYS = [
   { id: 'ortofoto', nombre: 'Ortofoto dron · Vega-Bólsico', url: 'data/ortofoto-vega-bolsico.png',
     center: [-71.506678, -32.89018], width: 966, height: 682, rotation: 0, opacity: 0.9, visible: true },
   { id: 'plano', nombre: 'Plano general · predio', url: 'data/plano-general.png',
-    center: [-71.5100, -32.8930], width: 1900, height: 1462, rotation: 0, opacity: 0.7, visible: false }
+    center: [-71.50034, -32.881656], width: 3292.5, height: 2533.5, rotation: -96.4, opacity: 0.7, visible: true }
 ];
 let overlayActivo = OVERLAYS[0].id;
 
@@ -208,6 +209,12 @@ document.getElementById('reset').addEventListener('click', () => {
   map.easeTo({ ...VISTA_INICIAL, duration: 1200 });
 });
 
+document.getElementById('panel-toggle').addEventListener('click', () => {
+  const p = document.getElementById('panel');
+  const colapsado = p.classList.toggle('colapsado');
+  document.getElementById('panel-toggle').textContent = colapsado ? '+' : '–';
+});
+
 // --- Overlays de imagen (georreferenciado manual) ------------------------
 const M_LAT = 110540; // metros por grado de latitud (aprox.)
 function mLon(lat) { return 111320 * Math.cos(lat * Math.PI / 180); }
@@ -225,21 +232,9 @@ function cornersDe(o) {
 
 // Carga la imagen, hace transparente el blanco (sin herramientas externas) y
 // la agrega como fuente 'image' con sus esquinas.
-async function cargarOverlay(o) {
-  const img = await new Promise((res, rej) => {
-    const i = new Image(); i.crossOrigin = 'anonymous';
-    i.onload = () => res(i); i.onerror = () => rej(new Error('no cargó ' + o.url)); i.src = o.url;
-  });
-  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0);
-  const d = ctx.getImageData(0, 0, cv.width, cv.height);
-  const px = d.data;
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i] > 244 && px[i + 1] > 244 && px[i + 2] > 244) px[i + 3] = 0; // blanco -> transparente
-  }
-  ctx.putImageData(d, 0, 0);
-  map.addSource(o.id, { type: 'image', url: cv.toDataURL('image/png'), coordinates: cornersDe(o) });
+function cargarOverlay(o) {
+  // Imagen original (con su fondo blanco); se mezcla con la opacidad.
+  map.addSource(o.id, { type: 'image', url: o.url, coordinates: cornersDe(o) });
   map.addLayer({ id: o.id, type: 'raster', source: o.id,
     layout: { visibility: o.visible ? 'visible' : 'none' },
     paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 0 } });
@@ -250,29 +245,63 @@ function refrescarOverlay(o) {
   if (src) src.setCoordinates(cornersDe(o));
 }
 
+function marcarActivo() {
+  document.querySelectorAll('#overlays .overlay-row').forEach((r) => {
+    r.classList.toggle('activo', r.dataset.id === overlayActivo);
+  });
+}
+
 function construirPanelOverlays() {
   const cont = document.getElementById('overlays');
   cont.innerHTML = '';
   OVERLAYS.forEach((o) => {
     const row = document.createElement('div');
     row.className = 'overlay-row';
+    row.dataset.id = o.id;
     row.innerHTML = `
       <div class="fila">
-        <input type="radio" name="ov-active" ${o.id === overlayActivo ? 'checked' : ''} title="editar con teclado" />
         <input type="checkbox" class="ov-show" ${o.visible ? 'checked' : ''} />
-        <span>${o.nombre}</span>
+        <span class="ov-nom">${o.nombre}</span>
       </div>
       <input type="range" class="ov-op" min="0" max="1" step="0.05" value="${o.opacity}" />`;
-    row.querySelector('input[type="radio"]').addEventListener('change', () => { overlayActivo = o.id; });
+    row.querySelector('.ov-nom').addEventListener('click', () => { overlayActivo = o.id; marcarActivo(); });
     row.querySelector('.ov-show').addEventListener('change', (e) => {
       map.setLayoutProperty(o.id, 'visibility', e.target.checked ? 'visible' : 'none');
+      if (e.target.checked) { overlayActivo = o.id; marcarActivo(); }
     });
     row.querySelector('.ov-op').addEventListener('input', (e) => {
       map.setPaintProperty(o.id, 'raster-opacity', parseFloat(e.target.value));
     });
     cont.appendChild(row);
   });
+  marcarActivo();
 }
+
+// Modo ajuste: arrastrar con el mouse mueve el overlay activo.
+let ajusteOn = false, arrastrando = false, ultLL = null;
+function overlayActivoVisible() {
+  const o = OVERLAYS.find((x) => x.id === overlayActivo);
+  if (!o || !map.getLayer(o.id) || map.getLayoutProperty(o.id, 'visibility') === 'none') return null;
+  return o;
+}
+document.getElementById('ajuste').addEventListener('change', (e) => {
+  ajusteOn = e.target.checked;
+  if (ajusteOn) { map.dragPan.disable(); map.getCanvas().style.cursor = 'grab'; }
+  else { map.dragPan.enable(); map.getCanvas().style.cursor = ''; }
+});
+map.on('mousedown', (e) => {
+  if (!ajusteOn || !overlayActivoVisible()) return;
+  arrastrando = true; ultLL = e.lngLat; map.getCanvas().style.cursor = 'grabbing';
+});
+map.on('mousemove', (e) => {
+  if (!arrastrando) return;
+  const o = overlayActivoVisible(); if (!o) return;
+  o.center[0] += e.lngLat.lng - ultLL.lng;
+  o.center[1] += e.lngLat.lat - ultLL.lat;
+  ultLL = e.lngLat;
+  refrescarOverlay(o);
+});
+map.on('mouseup', () => { if (arrastrando) { arrastrando = false; map.getCanvas().style.cursor = ajusteOn ? 'grab' : ''; } });
 
 // Teclado: ajusta el overlay activo (las flechas del mapa están desactivadas).
 window.addEventListener('keydown', (e) => {

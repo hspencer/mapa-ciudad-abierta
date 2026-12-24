@@ -144,8 +144,8 @@ coordenadas**: son imágenes ploteadas. Para ubicarlos sobre el mundo se montan 
 **capas-imagen ajustables** y se *calzan a mano* contra el satélite usando rasgos
 reconocibles (la costa, el estero, los caminos).
 
-- El blanco de cada imagen se vuelve transparente **en el navegador** (canvas), así que
-  del plano quedan solo las líneas sobre el terreno.
+- Cada imagen se muestra con su **fondo original**; se mezcla con el satélite ajustando
+  la **opacidad** del overlay.
 - En el panel, cada overlay tiene: ○ activo (para el teclado), casilla mostrar y opacidad.
 - Con el overlay activo: **flechas** mover · **+ −** escalar · **Q E** rotar ·
   **Mayús** = pasos grandes · **C** imprime las coordenadas en la consola.
