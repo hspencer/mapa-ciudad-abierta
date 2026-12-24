@@ -14,7 +14,7 @@ const VISTAS = [
   { nombre: 'Inicio',      ...VISTA_INICIAL },
   { nombre: 'Hospederías', center: [-71.5069, -32.890136], zoom: 18.12, bearing: 74.4, pitch: 50 },
   { nombre: 'La Vega',     center: [-71.504766, -32.885565], zoom: 17.91, bearing: -169.2, pitch: 58 },
-  { nombre: 'Cementerio',  center: [-71.5007789, -32.8905452], zoom: 18.78, bearing: 90.7, pitch: 58 },
+  { nombre: 'Cementerio',  center: [-71.500617, -32.890685], zoom: 18, bearing: 90.7, pitch: 58 },
   { nombre: 'Parte alta',  center: [-71.496277, -32.887921], zoom: 15.95, bearing: -71.7, pitch: 59 },
   { nombre: 'Lado norte',  center: [-71.505933, -32.879056], zoom: 16.18, bearing: -14.4, pitch: 55 }
 ];
@@ -96,7 +96,8 @@ const BASE_DEFAULT = 'satelite';
 //   tipo 'puntos' → círculos con etiqueta y popup de la ficha.
 const CAPAS = [
   { id: 'perimetro', nombre: 'Perímetro predial', url: 'data/perimetro.geojson', tipo: 'linea', color: '#ffffff', visible: false },
-  { id: 'obras', nombre: 'Obras', url: 'data/obras.geojson', tipo: 'puntos', color: '#b0472e', visible: false }
+  { id: 'obras', nombre: 'Obras', url: 'data/obras.geojson', tipo: 'puntos', color: '#b0472e', visible: false },
+  { id: 'cotas', nombre: 'Cotas (curvas de nivel)', url: 'data/cotas.geojson', tipo: 'cotas', color: '#b0472e', visible: false }
 ];
 
 // --- Construcción del estilo: bases ráster + base vectorial + DEM ---------
@@ -166,6 +167,28 @@ function agregarCapa(capa) {
       id: capa.id + '-line', type: 'line', source: capa.id,
       layout: { visibility: vis, 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': capa.color, 'line-width': 2.5 }
+    });
+    return;
+  }
+
+  // cotas (curvas de nivel): línea + etiqueta de elevación; índice cada 100 m más marcado
+  if (capa.tipo === 'cotas') {
+    map.addLayer({
+      id: capa.id + '-line', type: 'line', source: capa.id,
+      layout: { visibility: vis, 'line-join': 'round' },
+      paint: {
+        'line-color': capa.color, 'line-opacity': 0.55,
+        'line-width': ['case', ['==', ['%', ['get', 'ele'], 100], 0], 1.4, 0.6]
+      }
+    });
+    map.addLayer({
+      id: capa.id + '-lbl', type: 'symbol', source: capa.id, minzoom: 14,
+      layout: {
+        visibility: vis, 'symbol-placement': 'line', 'symbol-spacing': 260,
+        'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
+        'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-optional': true
+      },
+      paint: { 'text-color': capa.color, 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 }
     });
     return;
   }
