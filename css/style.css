@@ -97,6 +97,8 @@ input[type="range"] { width: 100%; accent-color: var(--acento); }
   color: var(--txt); padding: 9px; border-radius: 9px; cursor: pointer; font-size: 13px;
 }
 .accion:hover { background: rgba(255,255,255,0.12); }
+.btns { display: flex; gap: 5px; margin-top: 6px; }
+.accion.mini { flex: 1; padding: 6px 4px; font-size: 12px; }
 
 #atribucion {
   position: absolute; bottom: 0; right: 0; z-index: 10;

@@ -116,6 +116,12 @@ map.on('style.load', async () => {
   map.keyboard.disable(); // liberar las flechas para mover el overlay activo
   for (const ov of OVERLAYS) { try { await cargarOverlay(ov); } catch (e) { console.warn('overlay', ov.id, e); } }
   construirPanelOverlays();
+
+  map.addSource('traza', { type: 'geojson', data: trazaFC() });
+  map.addLayer({ id: 'traza-fill', type: 'fill', source: 'traza', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#ff5a5f', 'fill-opacity': 0.15 } });
+  map.addLayer({ id: 'traza-line', type: 'line', source: 'traza', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#ff5a5f', 'line-width': 2 } });
+  map.addLayer({ id: 'traza-pt', type: 'circle', source: 'traza', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#ff5a5f', 'circle-stroke-width': 2 } });
+  wireTraza();
 });
 
 // --- Capas de datos -------------------------------------------------------
@@ -213,6 +219,53 @@ document.getElementById('panel-toggle').addEventListener('click', () => {
   const p = document.getElementById('panel');
   const colapsado = p.classList.toggle('colapsado');
   document.getElementById('panel-toggle').textContent = colapsado ? '+' : '–';
+});
+
+// --- Trazado del perímetro (clic = vértice) ------------------------------
+let trazaOn = false;
+let trazaPts = [];
+function trazaFC() {
+  const f = [];
+  if (trazaPts.length >= 2) {
+    f.push({ type: 'Feature', properties: {},
+      geometry: trazaPts.length >= 3
+        ? { type: 'Polygon', coordinates: [[...trazaPts, trazaPts[0]]] }
+        : { type: 'LineString', coordinates: trazaPts } });
+  }
+  trazaPts.forEach((p) => f.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: p } }));
+  return { type: 'FeatureCollection', features: f };
+}
+function trazaRender() { const s = map.getSource('traza'); if (s) s.setData(trazaFC()); }
+
+function wireTraza() {
+  document.getElementById('traza-on').addEventListener('change', (e) => {
+    trazaOn = e.target.checked;
+    map.getCanvas().style.cursor = trazaOn ? 'crosshair' : '';
+    if (trazaOn) { const a = document.getElementById('ajuste'); if (a.checked) { a.checked = false; a.dispatchEvent(new Event('change')); } }
+  });
+  document.getElementById('traza-undo').addEventListener('click', () => { trazaPts.pop(); trazaRender(); });
+  document.getElementById('traza-clear').addEventListener('click', () => { trazaPts = []; trazaRender(); });
+  document.getElementById('traza-load').addEventListener('click', async () => {
+    try {
+      const gj = await fetch('data/perimetro.geojson').then((r) => r.json());
+      const poly = gj.features.find((x) => x.geometry.type === 'Polygon');
+      trazaPts = poly.geometry.coordinates[0].slice(0, -1).map((p) => [+p[0], +p[1]]);
+      trazaRender();
+    } catch (err) { console.warn('no se pudo cargar el perímetro actual', err); }
+  });
+  document.getElementById('traza-copy').addEventListener('click', () => {
+    if (trazaPts.length < 3) { console.warn('traza: faltan vértices (mínimo 3)'); return; }
+    const gj = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { nombre: 'Perímetro predial' }, geometry: { type: 'Polygon', coordinates: [[...trazaPts, trazaPts[0]]] } }] };
+    const txt = JSON.stringify(gj);
+    console.log('PERÍMETRO:\n' + txt);
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => console.log('(copiado al portapapeles)'), () => {});
+  });
+}
+
+map.on('click', (e) => {
+  if (!trazaOn) return;
+  trazaPts.push([+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)]);
+  trazaRender();
 });
 
 // --- Overlays de imagen (georreferenciado manual) ------------------------
