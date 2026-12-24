@@ -7,6 +7,9 @@
   <meta name="description" content="Mapa 3D soberano y autocontenido de la Ciudad Abierta (Ritoque), con capas de datos georreferenciados." />
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -17,35 +20,13 @@
 
     <div id="panel-body">
     <section>
-      <label class="titulo">Base</label>
-      <div class="segmented" id="base">
-        <button data-base="satelite" class="activo">Satélite</button>
-        <button data-base="mapa">Mapa</button>
-      </div>
+      <label class="titulo">Base / estilo</label>
+      <select id="base" class="selector"><!-- se llena desde js/app.js --></select>
     </section>
 
     <section>
       <label class="titulo">Capas de datos</label>
       <div id="capas"><!-- se llena desde js/app.js --></div>
-    </section>
-
-    <section>
-      <label class="titulo">Overlays · calzar sobre el satélite</label>
-      <div id="overlays"><!-- se llena desde js/app.js --></div>
-      <label class="capa" style="margin-top:6px"><input type="checkbox" id="ajuste" /><span>✋ Modo ajuste (arrastrar para mover)</span></label>
-      <div class="ayuda">Clic en el nombre para <b>activar</b> (✎). Luego: <b>arrastra</b> para mover · <b>Q E</b> rotar (Mayús = 15°) · <b>+ −</b> escala · <b>flechas</b> micro-mover · <b>C</b> copia coords a la consola.</div>
-    </section>
-
-    <section>
-      <label class="titulo">Perímetro · trazar</label>
-      <label class="capa"><input type="checkbox" id="traza-on" /><span>✏️ Trazar (clic = vértice)</span></label>
-      <div class="btns">
-        <button id="traza-load" class="accion mini">Cargar actual</button>
-        <button id="traza-undo" class="accion mini">↶ Deshacer</button>
-        <button id="traza-clear" class="accion mini">✕ Limpiar</button>
-      </div>
-      <button id="traza-copy" class="accion" style="margin-top:6px">⧉ Copiar GeoJSON</button>
-      <div class="ayuda">Activa, haz clic en cada esquina del predio y aprieta <b>Copiar</b>: te deja el GeoJSON en la consola (y el portapapeles).</div>
     </section>
 
     <section>
