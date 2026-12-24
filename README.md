@@ -1,41 +1,106 @@
 # Mapa 3D · Ciudad Abierta
 
-Mapa 3D **autocontenido y soberano** de la Ciudad Abierta (Ritoque, Chile), pensado
-para navegar el terreno con volumen —tipo Google Earth, pero solo de ese trozo del
-planeta— y **superponer capas de datos georreferenciados** que se prenden y apagan.
+Mapa 3D **soberano y autocontenido** de la Ciudad Abierta (Ritoque, Chile): navega el
+terreno con volumen —tipo Google Earth, pero solo de ese trozo del planeta— y
+**superpone capas de datos georreferenciados** que se prenden y apagan.
 
-Es una página estática (sin build, sin servidor, sin claves de API). El objetivo a
-mediano plazo es **convertirlo en una extensión de MediaWiki** para alimentarlo con
-los datos de la wiki de Amereida.
+Es una página web estática: **sin build, sin backend, sin claves de API, sin rastreo**.
+Abrís un archivo y funciona. El objetivo a mediano plazo es convertirlo en una
+**extensión de MediaWiki** para alimentarlo con los datos de la wiki de Amereida.
+
+---
+
+## Soberano y autocontenido: qué significa aquí
+
+- **Autocontenido:** toda la aplicación son tres archivos de texto (`index.html`,
+  `js/app.js`, `css/style.css`) más los datos en `data/`. No hay servidor propio, no hay
+  base de datos, no hay proceso de compilación. Se sirve como archivos estáticos (p. ej.
+  GitHub Pages) o incluso desde una carpeta local.
+- **Soberano:** no depende de ningún servicio propietario ni de ninguna clave privada.
+  No usa Google Maps, ni Mapbox, ni Cesium Ion, ni tokens. Todo el software es de
+  **licencia libre** y todos los datos son de **acceso público**. Cada pieza externa
+  (motor, relieve, imágenes, tipografías) es **sustituible y autohospedable**: se puede
+  descolgar de internet y servir desde tu propia infraestructura sin cambiar la lógica.
+- **Sin telemetría:** no se carga analítica, cookies ni scripts de terceros fuera de los
+  estrictamente cartográficos. La posición de la cámara vive en la URL (`#`), no en un
+  servidor.
+
+> El norte es que, el día de mañana, esto pueda correr **100% dentro de tu propio
+> servidor MediaWiki**, con el DEM, las teselas y las tipografías alojados por ti y los
+> datos saliendo de la wiki de Amereida. Hoy ya es soberano en software y datos; lo único
+> externo son los *hosts* que sirven las teselas, y están documentados para migrarlos.
 
 ---
 
 ## Qué hace hoy
 
-- **Volumen real del terreno** a partir de un DEM abierto (relieve 3D navegable: órbita, inclinación, zoom).
-- **Textura fotográfica drapeada** sobre el relieve (imagen satelital proyectada sobre el modelo de elevación).
-- **Capas de datos GeoJSON** con encendido/apagado, etiquetas y fichas emergentes.
+- **Volumen real del terreno** (relieve 3D navegable: órbita, inclinación, zoom).
+- **Textura fotográfica drapeada** sobre el relieve (imagen satelital proyectada sobre el
+  modelo de elevación → sensación de volumen fotográfico).
+- **Capas de datos GeoJSON** con encendido/apagado, etiquetas y ficha emergente.
 - **Base conmutable** satélite ↔ mapa (OpenStreetMap).
 - **Exageración de volumen** ajustable y **vista inicial** restaurable.
-- La posición y el ángulo quedan en la URL (`#`), así que cada encuadre es compartible.
-- **Mar aplanado:** el DEM global trae batimetría (el cañón submarino de Concón se veía como un "abismo"); se recorta a 0 m en el cliente, sin servidor extra.
+- **Mar aplanado:** el DEM global trae batimetría (el cañón submarino de Concón se veía
+  como un "abismo"); se recorta a 0 m **en el navegador**, sin servidor extra.
+- La posición y el ángulo quedan en la URL, así que cada encuadre es compartible.
 
-Todo con [MapLibre GL JS](https://maplibre.org) (licencia BSD) y datos de acceso público.
+---
 
-## Stack soberano (sin Google, sin claves)
+## Tecnología, exactamente
 
-| Pieza | Fuente | Licencia |
+| Capa | Qué es | Versión / endpoint | Licencia |
+|---|---|---|---|
+| **Motor de render** | [MapLibre GL JS](https://maplibre.org) — render WebGL de mapas vectoriales/ráster y **terreno 3D** | `maplibre-gl@4.7.1` (vía unpkg CDN) | BSD-3-Clause |
+| **Relieve / DEM** | Teselas de elevación codificadas en **`terrarium`**, consumidas como fuente `raster-dem` | `s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` | Dominio público / abiertas |
+| **Imagen satelital** | Esri *World Imagery*, fuente `raster` XYZ (textura drapeada) | `server.arcgisonline.com/.../World_Imagery/MapServer/tile/{z}/{y}/{x}` | Uso con atribución |
+| **Base cartográfica** | Teselas ráster de **OpenStreetMap** | `tile.openstreetmap.org/{z}/{x}/{y}.png` | ODbL |
+| **Tipografías (glyphs)** | Fuentes PBF para las etiquetas, servidas por **OpenFreeMap** | `tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf` | Libre, sin clave |
+| **Datos propios** | Capas GeoJSON en `data/` (`EPSG:4326`) | archivos locales del repo | tuya (CC-BY sugerida) |
+
+Nada de lo anterior requiere registro ni clave. Todo se carga por HTTPS directo.
+
+### Cómo se arma el mapa (en `js/app.js`)
+
+1. **Un solo estilo MapLibre** declara las fuentes (`base-satelite`, `base-mapa`, `dem`),
+   las capas (ráster base, `hillshade` de relieve), el `terrain` (volumen) y el `sky`
+   (atmósfera/niebla).
+2. **Terreno 3D:** `terrain: { source: 'dem', exaggeration: 1.5 }` levanta la geometría a
+   partir del DEM. El `hillshade` añade sombreado.
+3. **Recorte de la batimetría:** se registra un *protocolo* propio de MapLibre
+   (`addProtocol('clampsea', …)`) que intercepta cada tesela del DEM, la decodifica
+   (`elevación = R·256 + G + B/256 − 32768`) y **aplana a 0 m todo lo que esté bajo el
+   nivel del mar**. Así el fondo marino no deforma la escena. Ocurre en el cliente, sin
+   depender de ningún servidor.
+4. **Capas de datos:** un registro `CAPAS = [{id, nombre, url, color, visible}]`. Cada
+   entrada carga un GeoJSON y genera automáticamente capas de puntos, polígonos y
+   etiquetas, con *popup* al hacer clic. Añadir una capa = añadir una línea.
+5. **Interfaz:** panel flotante (base, capas, exageración, vista inicial) +
+   `NavigationControl`/`ScaleControl` de MapLibre. El estado de cámara va en el `hash`.
+
+### De dónde vienen los datos del relieve
+
+Las teselas `terrarium` (proyecto *Tilezen/Mapzen*, hoy en **AWS Open Data**) combinan
+varias fuentes públicas: **SRTM**, **Copernicus GLO-30**, **GMTED2010**, **NED/3DEP** y
+batimetría **GEBCO/ETOPO1**. Resolución del orden de ~30 m. Es el relieve "de arranque":
+suficiente para probar la navegación, y **reemplazable** por el modelo del dron.
+
+---
+
+## Soberanía plena: cómo cortar toda dependencia externa
+
+Hoy el software y los datos son libres, pero las teselas se sirven desde *hosts* de
+terceros. Para quedar 100% autónomos, cada pieza se autohospeda:
+
+| Pieza | Hoy (host externo) | Autohospedaje soberano |
 |---|---|---|
-| Motor 3D | MapLibre GL JS | BSD-3 (libre) |
-| Relieve (DEM) | AWS Terrain Tiles / Mapzen (`terrarium`) — base Copernicus GLO-30, SRTM | Dominio público / abiertas |
-| Imagen satelital | Esri World Imagery (XYZ) | Uso con atribución |
-| Base cartográfica | OpenStreetMap | ODbL |
-| Tipografías | tiles.openfreemap.org (OpenFreeMap) | Libre, sin clave |
+| MapLibre GL JS | unpkg CDN | copiar `maplibre-gl.js/.css` al repo (`vendor/`) |
+| DEM | AWS terrarium | generar teselas `terrarium` del bbox con **GDAL** desde Copernicus/SRTM (o desde el dron) y servirlas locales |
+| Imagen satelital | Esri | **Sentinel-2 cloudless (EOX, CC-BY)** o el **ortofotomosaico del dron** |
+| Base OSM | openstreetmap.org | teselas OSM propias o un `.pmtiles` local |
+| Tipografías | OpenFreeMap | copiar los PBF de las fuentes usadas al repo |
 
-> **Nota de soberanía:** nada de esto depende de una clave privada ni de un servicio de
-> pago. Las teselas satelitales de Esri se pueden sustituir por **Sentinel-2 cloudless
-> (EOX, CC-BY)** o por el ortofotomosaico del dron cuando esté. El DEM y las fuentes de
-> MapLibre se pueden **autohospedar** para cortar toda dependencia externa.
+Con esos cinco pasos, el mapa corre sin tocar un solo servidor ajeno: ideal para
+empotrarlo dentro de la infraestructura de la wiki.
 
 ---
 
@@ -48,79 +113,109 @@ cd mapa-ciudad-abierta
 python3 -m http.server 8787
 ```
 
-Y abrir http://localhost:8787. Para publicarlo basta **GitHub Pages** (rama `main`,
-carpeta raíz): al ser estático, funciona tal cual.
+Abrir http://localhost:8787. Para publicarlo basta **GitHub Pages** (rama `main`, carpeta
+raíz): al ser estático, funciona tal cual.
 
 ---
 
 ## Añadir una capa de datos
 
-Cada capa es un archivo GeoJSON. Para sumar una (p. ej. exportada de una consulta de la
-wiki) se agrega una entrada en el registro `CAPAS` de [`js/app.js`](js/app.js):
+Cada capa es un archivo GeoJSON. Para sumar una, se agrega una entrada al registro `CAPAS`
+en [`js/app.js`](js/app.js):
 
 ```js
 const CAPAS = [
   { id: 'sitios', nombre: 'Sitios y obras (demo)', url: 'data/sitios-demo.geojson', color: '#e8b04b', visible: true },
-  // { id: 'travesias', nombre: 'Travesías', url: 'data/travesias.geojson', color: '#4bb3e8', visible: false },
+  // { id: 'perimetro', nombre: 'Perímetro', url: 'data/perimetro.geojson', color: '#4bb3e8', visible: true },
 ];
 ```
 
-El GeoJSON usa coordenadas `EPSG:4326` (lon, lat). Propiedades reconocidas en las
-fichas: `nombre`/`name`, `descripcion`/`description`, y `aprox: true` para marcar
-ubicaciones provisorias.
+Coordenadas en `EPSG:4326` (lon, lat). Propiedades reconocidas en las fichas:
+`nombre`/`name`, `descripcion`/`description`, y `aprox: true` para marcar ubicaciones
+provisorias. La capa `data/sitios-demo.geojson` trae ubicaciones **aproximadas, solo para
+probar el render**; se reemplazan por datos reales.
 
-> La capa `data/sitios-demo.geojson` trae ubicaciones **aproximadas, puestas a mano
-> solo para probar el render**. Hay que reemplazarlas por datos reales.
+---
+
+## Georreferenciar planos sin coordenadas (overlays)
+
+Los planos de la Ciudad Abierta (ortofoto Vega-Bólsico, plano general) **no traen
+coordenadas**: son imágenes ploteadas. Para ubicarlos sobre el mundo se montan como
+**capas-imagen ajustables** y se *calzan a mano* contra el satélite usando rasgos
+reconocibles (la costa, el estero, los caminos).
+
+- El blanco de cada imagen se vuelve transparente **en el navegador** (canvas), así que
+  del plano quedan solo las líneas sobre el terreno.
+- En el panel, cada overlay tiene: ○ activo (para el teclado), casilla mostrar y opacidad.
+- Con el overlay activo: **flechas** mover · **+ −** escalar · **Q E** rotar ·
+  **Mayús** = pasos grandes · **C** imprime las coordenadas en la consola.
+- Una vez calzado, esas coordenadas (`center/width/height/rotation` en
+  [`js/app.js`](js/app.js)) quedan fijas, y de ahí se **traza el perímetro del predio**
+  como una capa GeoJSON. Es un calce aproximado (no topográfico); se vuelve exacto el día
+  que haya un archivo georreferenciado (KMZ/SHP/GeoJSON) o el ortomosaico del dron con su
+  *world file*.
 
 ---
 
 ## Hoja de ruta
 
-1. **Concepto (esto).** Navegación 3D + capas sobre datos públicos. Abstracto a propósito.
-2. **Datos de Amereida.** Conectar las fichas georreferenciadas de la wiki (ver abajo) como capas: travesías, obras, hitos, fotografías localizadas.
-3. **Levantamiento con dron.** Reemplazar el DEM e imagen públicos por el **modelo del geógrafo**: ortofoto de alta resolución + modelo de elevación propio (drapeado directo). Soberanía total de los datos.
-4. **Volumen fotográfico fino (follaje, edificaciones).** La proyección de texturas sobre relieve da volumen de terreno; el detalle real de árboles y construcciones necesita **malla fotogramétrica (3D Tiles / nube de puntos)**, que excede el drapeado ráster. Camino previsto: `deck.gl` (`Tile3DLayer`) sobre MapLibre, o CesiumJS para 3D Tiles — a partir del vuelo del dron.
-5. **Extensión MediaWiki.** Empaquetar como extensión que incruste el mapa con una etiqueta/parser (`<mapa3d>`) y lea las capas desde `#ask` de SMW o desde páginas de datos del wiki.
+1. **Concepto (esto).** Navegación 3D + capas sobre datos públicos.
+2. **Datos de Amereida.** Conectar las fichas georreferenciadas de la wiki como capas:
+   travesías, obras, hitos, fotografías localizadas. Perímetro de la Ciudad Abierta.
+3. **Levantamiento con dron.** Reemplazar DEM e imagen públicos por el **modelo del
+   geógrafo**: ortofoto de alta resolución + modelo de elevación propio. Soberanía total.
+4. **Volumen fotográfico fino (follaje, edificaciones).** El drapeado da volumen de
+   terreno; el detalle real de árboles y construcciones necesita **malla fotogramétrica
+   (3D Tiles / nube de puntos)**. Camino: `deck.gl` (`Tile3DLayer`) sobre MapLibre, o
+   CesiumJS, a partir del vuelo del dron.
+5. **Extensión MediaWiki.** Empaquetar como extensión que incruste el mapa con una
+   etiqueta (`<mapa3d>`) y lea las capas desde `#ask` de SMW o desde páginas de datos.
 
 ---
 
 ## Ecosistema MediaWiki: extensiones concomitantes
 
-Para meter esto en el ecosistema MediaWiki y, en particular, **trabajar con GeoJSON
-dentro de la wiki**, estas son las extensiones pertinentes:
+Para meter esto en el ecosistema MediaWiki y, en particular, **trabajar con GeoJSON dentro
+de la wiki**, estas son las extensiones pertinentes:
 
 ### Mapas y GeoJSON
 
-- **[Maps](https://www.mediawiki.org/wiki/Extension:Maps)** (Professional Wiki / Jeroen De Dauw). Función `#display_map`, basada en Leaflet. **Renderiza GeoJSON, KML y GPX**, marcadores, popups y capas. Es la opción más directa para mostrar GeoJSON en una página.
-- **Semantic Maps** — hoy **integrada dentro de Maps**. Da el formato `format=maps` para `#ask`: convierte consultas de **Semantic MediaWiki** en mapas. *Es la pieza clave para Amereida*, porque la wiki ya es SMW: una propiedad de coordenadas en las fichas → puntos en el mapa, sin exportar nada a mano.
-- **[Kartographer](https://www.mediawiki.org/wiki/Extension:Kartographer)** (Wikimedia; el de Wikipedia/Wikivoyage). Etiquetas `<mapframe>` y `<maplink>`. **Acepta GeoJSON en línea** y, combinado con lo de abajo, GeoJSON almacenado en el wiki. Usa estilo vectorial MapLibre/Mapbox.
-- **[JsonConfig](https://www.mediawiki.org/wiki/Extension:JsonConfig)** + espacio de nombres `Data:`. Permite guardar **páginas `.map` que son GeoJSON** (como `Data:*.map` en Wikimedia Commons) y que Kartographer las consuma. Es *la* forma canónica de versionar GeoJSON dentro de MediaWiki.
-- **[GeoData](https://www.mediawiki.org/wiki/Extension:GeoData)** (Wikimedia). Guarda coordenadas como metadato de página (`{{#coordinates:}}`) y expone búsqueda geográfica por API. Es la base sobre la que Kartographer resuelve ubicaciones.
+- **[Maps](https://www.mediawiki.org/wiki/Extension:Maps)** (Professional Wiki). Función
+  `#display_map` (Leaflet). **Renderiza GeoJSON, KML y GPX**, marcadores y popups. La vía
+  más directa para mostrar GeoJSON en una página.
+- **Semantic Maps** — hoy **integrada en Maps**. Da `format=maps` para `#ask`: convierte
+  consultas de **Semantic MediaWiki** en mapas. *Pieza clave para Amereida*: una propiedad
+  de coordenadas en las fichas → puntos en el mapa, sin exportar nada a mano.
+- **[Kartographer](https://www.mediawiki.org/wiki/Extension:Kartographer)** (Wikimedia).
+  Etiquetas `<mapframe>`/`<maplink>`. **Acepta GeoJSON en línea** y estilo MapLibre/Mapbox.
+- **[JsonConfig](https://www.mediawiki.org/wiki/Extension:JsonConfig)** + espacio de
+  nombres `Data:`. Guarda **páginas `.map` que son GeoJSON** y que Kartographer consume.
+  Es *la* forma canónica de versionar GeoJSON dentro de MediaWiki.
+- **[GeoData](https://www.mediawiki.org/wiki/Extension:GeoData)** (Wikimedia). Guarda
+  coordenadas como metadato de página (`{{#coordinates:}}`) y expone búsqueda por API.
 
 ### Volumen y 3D
 
-- **[3D](https://www.mediawiki.org/wiki/Extension:3D)** (Wikimedia). Visor de modelos **STL** con three.js. No hace terreno, pero sirve para incrustar modelos 3D de obras concretas (p. ej. una hospedería levantada con el dron).
+- **[3D](https://www.mediawiki.org/wiki/Extension:3D)** (Wikimedia). Visor de modelos
+  **STL** con three.js. Sirve para incrustar modelos 3D de obras concretas.
 
 ### Datos semánticos (ya presentes en Amereida)
 
-- **[Semantic MediaWiki](https://www.semantic-mediawiki.org)** + **[Maps](https://www.mediawiki.org/wiki/Extension:Maps)**: con una propiedad de tipo *Geographic coordinate*, un `#ask` puede exportar directamente a `format=geojson` o pintarse con `format=maps`. Ese GeoJSON es justo lo que consume este visor.
+- **[Semantic MediaWiki](https://www.semantic-mediawiki.org)** + **Maps**: con una
+  propiedad *Geographic coordinate*, un `#ask` exporta directo a `format=geojson` o se
+  pinta con `format=maps`. Ese GeoJSON es justo lo que consume este visor.
 
 ### Dónde encaja este repositorio
 
-Este mapa es, por ahora, un **visor independiente**. La ruta natural para el wiki es una
-extensión propia que:
-
-1. registre una etiqueta `<mapa3d>` que incruste este visor MapLibre;
-2. obtenga las capas desde una consulta SMW (`#ask … format=geojson`) o desde páginas
-   `Data:*.map` servidas por JsonConfig;
-3. sirva localmente DEM, teselas y tipografías para soberanía completa.
-
-Mientras tanto, Maps + Semantic Maps ya permiten mostrar lo georreferenciado de Amereida
-en 2D; este proyecto añade el **volumen 3D** y el camino a la fotogrametría del dron.
+La ruta natural para el wiki es una extensión propia que (1) registre una etiqueta
+`<mapa3d>` que incruste este visor, (2) obtenga las capas desde `#ask … format=geojson` o
+desde páginas `Data:*.map`, y (3) sirva localmente DEM, teselas y tipografías para
+soberanía completa. Mientras tanto, Maps + Semantic Maps ya muestran lo georreferenciado
+de Amereida en 2D; este proyecto añade el **volumen 3D** y el camino a la fotogrametría.
 
 ---
 
 ## Licencia
 
-Por definir (se sugiere una licencia libre: MIT para el código, CC-BY para los datos
-propios). Las fuentes externas conservan sus licencias (ver tabla arriba).
+Por definir (se sugiere MIT para el código y CC-BY para los datos propios). Las fuentes
+externas conservan sus licencias (ver tablas arriba).

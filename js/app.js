@@ -6,8 +6,8 @@
  *  - Capas de datos georreferenciados (GeoJSON) que se prenden y apagan.
  * ------------------------------------------------------------------ */
 
-// Centro aproximado de la Ciudad Abierta, Ritoque. Ajustar con datos reales.
-const VISTA_INICIAL = { center: [-71.517, -32.918], zoom: 14, pitch: 62, bearing: -18 };
+// Vista inicial sobre la Ciudad Abierta (Ritoque).
+const VISTA_INICIAL = { center: [-71.506678, -32.89018], zoom: 17.06, pitch: 71, bearing: 58 };
 
 // --- Fuentes de datos abiertas (sin clave) -------------------------------
 // DEM abierto codificado en "terrarium" (Mapzen/AWS Open Data, dominio público).
@@ -59,8 +59,20 @@ const BASES = {
 // consulta #ask de la wiki Amereida exportada a GeoJSON) basta agregar aquí
 // una entrada: {id, nombre, url, color, visible}.
 const CAPAS = [
-  { id: 'sitios', nombre: 'Sitios y obras (demo)', url: 'data/sitios-demo.geojson', color: '#e8b04b', visible: true }
+  { id: 'sitios', nombre: 'Sitios (demo, reubicar)', url: 'data/sitios-demo.geojson', color: '#e8b04b', visible: false }
 ];
+
+// --- Overlays de imagen georreferenciables -------------------------------
+// Planos/ortofotos sin coordenadas: se calzan a mano sobre el satélite por la
+// costa, el estero y los caminos. center/width/height/rotation son el ajuste;
+// width·height en metros deben respetar el aspecto de la imagen.
+const OVERLAYS = [
+  { id: 'ortofoto', nombre: 'Ortofoto dron · Vega-Bólsico', url: 'data/ortofoto-vega-bolsico.png',
+    center: [-71.506678, -32.89018], width: 966, height: 682, rotation: 0, opacity: 0.9, visible: true },
+  { id: 'plano', nombre: 'Plano general · predio', url: 'data/plano-general.png',
+    center: [-71.5100, -32.8930], width: 1900, height: 1462, rotation: 0, opacity: 0.7, visible: false }
+];
+let overlayActivo = OVERLAYS[0].id;
 
 // -------------------------------------------------------------------------
 const map = new maplibregl.Map({
@@ -97,9 +109,12 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 if (maplibregl.GlobeControl) map.addControl(new maplibregl.GlobeControl(), 'top-right'); // solo MapLibre v5+
 
-map.on('style.load', () => {
+map.on('style.load', async () => {
   CAPAS.forEach(agregarCapa);
   construirPanelCapas();
+  map.keyboard.disable(); // liberar las flechas para mover el overlay activo
+  for (const ov of OVERLAYS) { try { await cargarOverlay(ov); } catch (e) { console.warn('overlay', ov.id, e); } }
+  construirPanelOverlays();
 });
 
 // --- Capas de datos -------------------------------------------------------
@@ -191,4 +206,96 @@ exag.addEventListener('input', () => {
 
 document.getElementById('reset').addEventListener('click', () => {
   map.easeTo({ ...VISTA_INICIAL, duration: 1200 });
+});
+
+// --- Overlays de imagen (georreferenciado manual) ------------------------
+const M_LAT = 110540; // metros por grado de latitud (aprox.)
+function mLon(lat) { return 111320 * Math.cos(lat * Math.PI / 180); }
+
+// Cuatro esquinas [TL, TR, BR, BL] en lon/lat a partir de center/size/rotación.
+function cornersDe(o) {
+  const hw = o.width / 2, hh = o.height / 2;
+  const r = o.rotation * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  const ml = mLon(o.center[1]);
+  return [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, y]) => {
+    const xr = x * c - y * s, yr = x * s + y * c;
+    return [o.center[0] + xr / ml, o.center[1] + yr / M_LAT];
+  });
+}
+
+// Carga la imagen, hace transparente el blanco (sin herramientas externas) y
+// la agrega como fuente 'image' con sus esquinas.
+async function cargarOverlay(o) {
+  const img = await new Promise((res, rej) => {
+    const i = new Image(); i.crossOrigin = 'anonymous';
+    i.onload = () => res(i); i.onerror = () => rej(new Error('no cargó ' + o.url)); i.src = o.url;
+  });
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, cv.width, cv.height);
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i] > 244 && px[i + 1] > 244 && px[i + 2] > 244) px[i + 3] = 0; // blanco -> transparente
+  }
+  ctx.putImageData(d, 0, 0);
+  map.addSource(o.id, { type: 'image', url: cv.toDataURL('image/png'), coordinates: cornersDe(o) });
+  map.addLayer({ id: o.id, type: 'raster', source: o.id,
+    layout: { visibility: o.visible ? 'visible' : 'none' },
+    paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 0 } });
+}
+
+function refrescarOverlay(o) {
+  const src = map.getSource(o.id);
+  if (src) src.setCoordinates(cornersDe(o));
+}
+
+function construirPanelOverlays() {
+  const cont = document.getElementById('overlays');
+  cont.innerHTML = '';
+  OVERLAYS.forEach((o) => {
+    const row = document.createElement('div');
+    row.className = 'overlay-row';
+    row.innerHTML = `
+      <div class="fila">
+        <input type="radio" name="ov-active" ${o.id === overlayActivo ? 'checked' : ''} title="editar con teclado" />
+        <input type="checkbox" class="ov-show" ${o.visible ? 'checked' : ''} />
+        <span>${o.nombre}</span>
+      </div>
+      <input type="range" class="ov-op" min="0" max="1" step="0.05" value="${o.opacity}" />`;
+    row.querySelector('input[type="radio"]').addEventListener('change', () => { overlayActivo = o.id; });
+    row.querySelector('.ov-show').addEventListener('change', (e) => {
+      map.setLayoutProperty(o.id, 'visibility', e.target.checked ? 'visible' : 'none');
+    });
+    row.querySelector('.ov-op').addEventListener('input', (e) => {
+      map.setPaintProperty(o.id, 'raster-opacity', parseFloat(e.target.value));
+    });
+    cont.appendChild(row);
+  });
+}
+
+// Teclado: ajusta el overlay activo (las flechas del mapa están desactivadas).
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  const o = OVERLAYS.find((x) => x.id === overlayActivo);
+  if (!o || !map.getLayer(o.id)) return;
+  const stepM = e.shiftKey ? 20 : 3;         // metros por paso
+  const sc = e.shiftKey ? 1.03 : 1.008;      // factor de escala
+  const rot = e.shiftKey ? 2 : 0.3;          // grados por paso
+  let h = true;
+  switch (e.key) {
+    case 'ArrowUp': o.center[1] += stepM / M_LAT; break;
+    case 'ArrowDown': o.center[1] -= stepM / M_LAT; break;
+    case 'ArrowLeft': o.center[0] -= stepM / mLon(o.center[1]); break;
+    case 'ArrowRight': o.center[0] += stepM / mLon(o.center[1]); break;
+    case '+': case '=': o.width *= sc; o.height *= sc; break;
+    case '-': case '_': o.width /= sc; o.height /= sc; break;
+    case 'q': case 'Q': o.rotation -= rot; break;
+    case 'e': case 'E': o.rotation += rot; break;
+    case 'c': case 'C':
+      console.log(`${o.id}:`, JSON.stringify({ center: o.center.map(n => +n.toFixed(6)), width: +o.width.toFixed(1), height: +o.height.toFixed(1), rotation: +o.rotation.toFixed(2) }));
+      break;
+    default: h = false;
+  }
+  if (h) { e.preventDefault(); refrescarOverlay(o); }
 });

@@ -65,6 +65,13 @@ body {
 .capa input { accent-color: var(--acento); width: 15px; height: 15px; }
 .capa .punto { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.5); }
 
+.overlay-row { padding: 4px 0; }
+.overlay-row .fila { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.overlay-row input[type="radio"], .overlay-row input[type="checkbox"] { accent-color: var(--acento); }
+.overlay-row .ov-op { margin: 4px 0 2px; }
+.ayuda { font-size: 11px; color: var(--txt-tenue); line-height: 1.45; margin-top: 6px; }
+.ayuda b { color: var(--txt); }
+
 input[type="range"] { width: 100%; accent-color: var(--acento); }
 #exag-val { color: var(--acento); font-weight: 600; }
 
