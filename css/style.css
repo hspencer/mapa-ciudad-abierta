@@ -12,6 +12,7 @@
   /* Paleta del MAPA vectorial (puente CSS→mapa): edita estos tokens y cambia el mapa.
      Variante "Mapa" (color cálido, estilo papel). */
   --map-fondo: #f3efe7;
+  --map-area: #ece6da;
   --map-verde: #dfe7d2;
   --map-agua: #cde0e8;
   --map-via: #ffffff;
@@ -22,6 +23,7 @@
   --map-halo: #ffffff;
   /* Variante "Gris" (gris real, no desaturación). */
   --mapg-fondo: #ececeb;
+  --mapg-area: #e7e7e5;
   --mapg-verde: #e4e4e2;
   --mapg-agua: #d6dadc;
   --mapg-via: #ffffff;

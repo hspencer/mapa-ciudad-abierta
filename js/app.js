@@ -11,10 +11,11 @@ const VISTA_INICIAL = { center: [-71.506598, -32.883065], zoom: 15.29, bearing: 
 
 // Vistas con nombre (botones). Formato del hash de MapLibre: zoom/lat/lng/bearing/pitch.
 const VISTAS = [
-  { nombre: 'La Vega',    center: [-71.504766, -32.885565], zoom: 17.91, bearing: -169.2, pitch: 58 },
-  { nombre: 'Cementerio', center: [-71.5007789, -32.8905452], zoom: 18.78, bearing: 90.7, pitch: 58 },
-  { nombre: 'Parte alta', center: [-71.496277, -32.887921], zoom: 15.95, bearing: -71.7, pitch: 59 },
-  { nombre: 'Lado norte', center: [-71.505933, -32.879056], zoom: 16.18, bearing: -14.4, pitch: 55 }
+  { nombre: 'Hospederías', center: [-71.5069, -32.890136], zoom: 18.12, bearing: 74.4, pitch: 50 },
+  { nombre: 'La Vega',     center: [-71.504766, -32.885565], zoom: 17.91, bearing: -169.2, pitch: 58 },
+  { nombre: 'Cementerio',  center: [-71.5007789, -32.8905452], zoom: 18.78, bearing: 90.7, pitch: 58 },
+  { nombre: 'Parte alta',  center: [-71.496277, -32.887921], zoom: 15.95, bearing: -71.7, pitch: 59 },
+  { nombre: 'Lado norte',  center: [-71.505933, -32.879056], zoom: 16.18, bearing: -14.4, pitch: 55 }
 ];
 
 // --- Fuentes de datos abiertas (sin clave) -------------------------------
@@ -74,7 +75,7 @@ const RASTER_BASES = [
 // Base VECTORIAL soberana: teselas OpenFreeMap (OpenMapTiles), estilo propio en V_LAYERS,
 // con colores desde tokens CSS (puente CSS→mapa). 'mapa' y 'gris' comparten capas.
 const OFM_TILEJSON = 'https://tiles.openfreemap.org/planet';
-const V_LAYERS = ['v-fondo', 'v-verde', 'v-agua', 'v-waterway', 'v-via-menor', 'v-via', 'v-edificio', 'v-borde', 'v-texto'];
+const V_LAYERS = ['v-fondo', 'v-area', 'v-verde', 'v-agua', 'v-waterway', 'v-via-menor', 'v-via', 'v-edificio', 'v-borde', 'v-texto', 'v-via-texto'];
 const VECTOR_BASES = [
   { v: 'mapa', grupo: 'Vectorial (soberano)', nombre: 'Mapa (vectorial)', vector: true, paleta: '--map-' },
   { v: 'gris', grupo: 'Vectorial (soberano)', nombre: 'Gris (vectorial)', vector: true, paleta: '--mapg-' }
@@ -106,6 +107,7 @@ RASTER_BASES.forEach((b) => {
 // Estilo vectorial propio (oculto; se enciende al elegir Mapa/Gris).
 estiloLayers.push(
   { id: 'v-fondo', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#f3efe7' } },
+  { id: 'v-area', type: 'fill', source: 'ofm', 'source-layer': 'landuse', layout: { visibility: 'none' }, paint: { 'fill-color': '#ece6da', 'fill-opacity': 0.5 } },
   { id: 'v-verde', type: 'fill', source: 'ofm', 'source-layer': 'landcover', layout: { visibility: 'none' }, paint: { 'fill-color': '#dfe7d2', 'fill-opacity': 0.55 } },
   { id: 'v-agua', type: 'fill', source: 'ofm', 'source-layer': 'water', layout: { visibility: 'none' }, paint: { 'fill-color': '#cfe0e8' } },
   { id: 'v-waterway', type: 'line', source: 'ofm', 'source-layer': 'waterway', layout: { visibility: 'none' }, paint: { 'line-color': '#cfe0e8', 'line-width': 1 } },
@@ -115,6 +117,7 @@ estiloLayers.push(
   { id: 'v-borde', type: 'line', source: 'ofm', 'source-layer': 'boundary', layout: { visibility: 'none' }, filter: ['<=', ['get', 'admin_level'], 4], paint: { 'line-color': '#cdbfa8', 'line-width': 1, 'line-dasharray': [3, 2] } }
 );
 estiloLayers.push({ id: 'relieve', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#000000' } });
+estiloLayers.push({ id: 'v-via-texto', type: 'symbol', source: 'ofm', 'source-layer': 'transportation_name', minzoom: 13, layout: { visibility: 'none', 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:es'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11 }, paint: { 'text-color': '#5a5349', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 } });
 estiloLayers.push({ id: 'v-texto', type: 'symbol', source: 'ofm', 'source-layer': 'place', layout: { visibility: 'none', 'text-field': ['coalesce', ['get', 'name:es'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 11, 14, 16], 'text-max-width': 7 }, paint: { 'text-color': '#5a5349', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
 
 const map = new maplibregl.Map({
@@ -127,7 +130,7 @@ const map = new maplibregl.Map({
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: estiloSources,
     layers: estiloLayers,
-    terrain: { source: 'dem', exaggeration: 1.5 },
+    terrain: { source: 'dem', exaggeration: 1 },
     sky: {
       'sky-color': '#8fb8e0', 'sky-horizon-blend': 0.6,
       'horizon-color': '#eef3f8', 'horizon-fog-blend': 0.6,
@@ -310,11 +313,12 @@ selBase.value = BASE_DEFAULT;
 function leerPaleta(pref) {
   const cs = getComputedStyle(document.documentElement);
   const g = (n) => cs.getPropertyValue(pref + n).trim();
-  return { fondo: g('fondo'), verde: g('verde'), agua: g('agua'), via: g('via'), viaMenor: g('via-menor'), edificio: g('edificio'), borde: g('borde'), texto: g('texto'), halo: g('halo') };
+  return { fondo: g('fondo'), area: g('area'), verde: g('verde'), agua: g('agua'), via: g('via'), viaMenor: g('via-menor'), edificio: g('edificio'), borde: g('borde'), texto: g('texto'), halo: g('halo') };
 }
 function aplicarPaleta(p) {
   const set = (id, prop, val) => { if (val && map.getLayer(id)) map.setPaintProperty(id, prop, val); };
   set('v-fondo', 'background-color', p.fondo);
+  set('v-area', 'fill-color', p.area);
   set('v-verde', 'fill-color', p.verde);
   set('v-agua', 'fill-color', p.agua);
   set('v-waterway', 'line-color', p.agua);
@@ -324,6 +328,8 @@ function aplicarPaleta(p) {
   set('v-borde', 'line-color', p.borde);
   set('v-texto', 'text-color', p.texto);
   set('v-texto', 'text-halo-color', p.halo);
+  set('v-via-texto', 'text-color', p.texto);
+  set('v-via-texto', 'text-halo-color', p.halo);
 }
 function aplicarBase(sel) {
   const def = TODAS_BASES.find((b) => b.v === sel) || {};
@@ -338,13 +344,6 @@ function aplicarBase(sel) {
   if (map.getLayer('relieve')) map.setLayoutProperty('relieve', 'visibility', traeSombra ? 'none' : 'visible');
 }
 selBase.addEventListener('change', () => aplicarBase(selBase.value));
-
-const exag = document.getElementById('exag');
-exag.addEventListener('input', () => {
-  const v = parseFloat(exag.value);
-  document.getElementById('exag-val').textContent = v.toFixed(1);
-  map.setTerrain(v > 0 ? { source: 'dem', exaggeration: v } : null);
-});
 
 document.getElementById('reset').addEventListener('click', () => {
   map.easeTo({ ...VISTA_INICIAL, duration: 1200 });
