@@ -1,0 +1,17 @@
+# Datos pesados / levantamientos (no versionar binarios grandes aquí)
+*.tif
+*.tiff
+*.las
+*.laz
+*.ply
+*.zip
+data/dron/
+data/*.cache
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+node_modules/

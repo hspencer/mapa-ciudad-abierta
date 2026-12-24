@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Mapa 3D · Ciudad Abierta</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="description" content="Mapa 3D soberano y autocontenido de la Ciudad Abierta (Ritoque), con capas de datos georreferenciados." />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="mapa"></div>
+
+  <div id="panel">
+    <h1>Ciudad Abierta <span>· mapa 3D</span></h1>
+
+    <section>
+      <label class="titulo">Base</label>
+      <div class="segmented" id="base">
+        <button data-base="satelite" class="activo">Satélite</button>
+        <button data-base="mapa">Mapa</button>
+      </div>
+    </section>
+
+    <section>
+      <label class="titulo">Capas de datos</label>
+      <div id="capas"><!-- se llena desde js/app.js --></div>
+    </section>
+
+    <section>
+      <label class="titulo">Volumen (exageración <span id="exag-val">1.5</span>×)</label>
+      <input type="range" id="exag" min="0" max="3" step="0.1" value="1.5" />
+    </section>
+
+    <button id="reset" class="accion">↺ Vista inicial</button>
+  </div>
+
+  <div id="atribucion"></div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
