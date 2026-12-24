@@ -39,28 +39,41 @@ const DEM_TILES = ['clampsea://s3.amazonaws.com/elevation-tiles-prod/terrarium/{
 // Teselas base y nota de soberanía:
 //  · Esri World Imagery → alta resolución pero PROPIETARIA (solo prototipo).
 //  · Sentinel-2 cloudless (EOX) → abierta (Copernicus), CC BY-NC-SA, ~10 m: soberana.
-//  · OSM → datos libres (ODbL); el servicio tile.osm es para tráfico bajo.
-//  · Grises → las mismas teselas OSM desaturadas en el cliente (soberano).
-//  · OpenTopoMap → relieve/terrain (CC-BY-SA), servicio de terceros sin clave.
-const OSM = [
-  'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'
+//  · Mapa y Gris → base VECTORIAL propia sobre teselas OpenFreeMap (OpenMapTiles),
+//    estilada por nosotros; los colores salen de tokens CSS (puente CSS→mapa).
+//  · OpenTopoMap → ráster topográfico con sombreado (CC-BY-SA), terceros sin clave.
+function esriT(s) { return ['https://server.arcgisonline.com/ArcGIS/rest/services/' + s + '/MapServer/tile/{z}/{y}/{x}']; }
+function cartoT(s) { return ['a', 'b', 'c', 'd'].map((h) => `https://${h}.basemaps.cartocdn.com/${s}/{z}/{x}/{y}.png`); }
+
+// Bases RÁSTER (imágenes ya dibujadas). 'grupo' arma el selector; mezclo soberanas
+// y abiertas con opciones "HD (no soberano)" para comparar.
+const RASTER_BASES = [
+  { v: 'sentinel',       grupo: 'Satélite abierto', nombre: 'Sentinel‑2 (soberano)',     tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'], maxzoom: 16, attribution: 'Sentinel‑2 cloudless 2024 · EOX (Copernicus) · CC BY‑NC‑SA' },
+  { v: 'topo',           grupo: 'Abierto',          nombre: 'OpenTopoMap (topográfico)', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], maxzoom: 17, attribution: '© OpenTopoMap (CC‑BY‑SA) · © OSM' },
+  { v: 'carto-positron', grupo: 'Abierto',          nombre: 'CARTO · Positron (gris)',   tiles: cartoT('light_all'),          maxzoom: 19, attribution: '© CARTO · © OSM' },
+  { v: 'carto-voyager',  grupo: 'Abierto',          nombre: 'CARTO · Voyager',           tiles: cartoT('rastertiles/voyager'), maxzoom: 19, attribution: '© CARTO · © OSM' },
+  { v: 'carto-dark',     grupo: 'Abierto',          nombre: 'CARTO · Dark Matter',       tiles: cartoT('dark_all'),           maxzoom: 19, attribution: '© CARTO · © OSM' },
+  { v: 'satelite',       grupo: 'HD (no soberano)', nombre: 'Esri · Satélite',           tiles: esriT('World_Imagery'),               maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
+  { v: 'esri-topo',      grupo: 'HD (no soberano)', nombre: 'Esri · Topográfico',        tiles: esriT('World_Topo_Map'),              maxzoom: 19, attribution: 'Esri' },
+  { v: 'esri-calles',    grupo: 'HD (no soberano)', nombre: 'Esri · Calles',             tiles: esriT('World_Street_Map'),            maxzoom: 19, attribution: 'Esri' },
+  { v: 'esri-relieve',   grupo: 'HD (no soberano)', nombre: 'Esri · Relieve sombreado',  tiles: esriT('World_Shaded_Relief'),         maxzoom: 13, attribution: 'Esri' },
+  { v: 'esri-fisico',    grupo: 'HD (no soberano)', nombre: 'Esri · Físico',             tiles: esriT('World_Physical_Map'),          maxzoom: 8,  attribution: 'Esri' },
+  { v: 'esri-natgeo',    grupo: 'HD (no soberano)', nombre: 'Esri · NatGeo',             tiles: esriT('NatGeo_World_Map'),            maxzoom: 16, attribution: 'Esri, National Geographic' },
+  { v: 'esri-gris',      grupo: 'HD (no soberano)', nombre: 'Esri · Gris claro',         tiles: esriT('Canvas/World_Light_Gray_Base'), maxzoom: 16, attribution: 'Esri' },
+  { v: 'esri-oscuro',    grupo: 'HD (no soberano)', nombre: 'Esri · Gris oscuro',        tiles: esriT('Canvas/World_Dark_Gray_Base'),  maxzoom: 16, attribution: 'Esri' }
 ];
-const SRC = {
-  esri:     { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 19, attribution: 'Imágenes: Esri, Maxar, Earthstar Geographics' },
-  sentinel: { tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'], maxzoom: 16, attribution: 'Sentinel‑2 cloudless 2024 · EOX (Copernicus modificado) · CC BY‑NC‑SA' },
-  osm:      { tiles: OSM, maxzoom: 19, attribution: '© colaboradores de OpenStreetMap' },
-  topo:     { tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], maxzoom: 17, attribution: '© OpenTopoMap (CC‑BY‑SA) · © OpenStreetMap' }
-};
-// Selector de base/estilo: valor → capa + nombre visible.
-const BASES = [
-  { v: 'satelite', id: 'base-satelite', nombre: 'Satélite (Esri · alta res)' },
-  { v: 'sentinel', id: 'base-sentinel', nombre: 'Satélite soberano (Sentinel‑2)' },
-  { v: 'mapa',     id: 'base-mapa',     nombre: 'Mapa (OSM)' },
-  { v: 'grises',   id: 'base-grises',   nombre: 'Grises' },
-  { v: 'terrain',  id: 'base-terrain',  nombre: 'Relieve (terrain)' }
+
+// Base VECTORIAL soberana: teselas OpenFreeMap (OpenMapTiles), estilo propio en V_LAYERS,
+// con colores desde tokens CSS (puente CSS→mapa). 'mapa' y 'gris' comparten capas.
+const OFM_TILEJSON = 'https://tiles.openfreemap.org/planet';
+const V_LAYERS = ['v-fondo', 'v-verde', 'v-agua', 'v-waterway', 'v-via-menor', 'v-via', 'v-edificio', 'v-borde', 'v-texto'];
+const VECTOR_BASES = [
+  { v: 'mapa', grupo: 'Vectorial (soberano)', nombre: 'Mapa (vectorial)', vector: true, paleta: '--map-' },
+  { v: 'gris', grupo: 'Vectorial (soberano)', nombre: 'Gris (vectorial)', vector: true, paleta: '--mapg-' }
 ];
+const TODAS_BASES = [...VECTOR_BASES, ...RASTER_BASES];
+const GRUPOS = ['Vectorial (soberano)', 'Satélite abierto', 'Abierto', 'HD (no soberano)'];
+const BASE_DEFAULT = 'satelite';
 
 // --- Registro de capas de datos ------------------------------------------
 // Cada capa es un GeoJSON. Para añadir una capa nueva (p. ej. una consulta #ask
@@ -72,7 +85,30 @@ const CAPAS = [
   { id: 'obras', nombre: 'Obras', url: 'data/obras.geojson', tipo: 'puntos', color: '#b0472e', visible: false }
 ];
 
-// -------------------------------------------------------------------------
+// --- Construcción del estilo: bases ráster + base vectorial + DEM ---------
+const estiloSources = {
+  'ofm': { type: 'vector', url: OFM_TILEJSON, attribution: '© OpenFreeMap · © OpenStreetMap' },
+  'dem': { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15 }
+};
+const estiloLayers = [];
+RASTER_BASES.forEach((b) => {
+  estiloSources['r-' + b.v] = { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
+  estiloLayers.push({ id: 'base-' + b.v, type: 'raster', source: 'r-' + b.v, layout: { visibility: b.v === BASE_DEFAULT ? 'visible' : 'none' } });
+});
+// Estilo vectorial propio (oculto; se enciende al elegir Mapa/Gris).
+estiloLayers.push(
+  { id: 'v-fondo', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#f3efe7' } },
+  { id: 'v-verde', type: 'fill', source: 'ofm', 'source-layer': 'landcover', layout: { visibility: 'none' }, paint: { 'fill-color': '#dfe7d2', 'fill-opacity': 0.55 } },
+  { id: 'v-agua', type: 'fill', source: 'ofm', 'source-layer': 'water', layout: { visibility: 'none' }, paint: { 'fill-color': '#cfe0e8' } },
+  { id: 'v-waterway', type: 'line', source: 'ofm', 'source-layer': 'waterway', layout: { visibility: 'none' }, paint: { 'line-color': '#cfe0e8', 'line-width': 1 } },
+  { id: 'v-via-menor', type: 'line', source: 'ofm', 'source-layer': 'transportation', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, filter: ['!', ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary']]]], paint: { 'line-color': '#f1e9db', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 18, 4] } },
+  { id: 'v-via', type: 'line', source: 'ofm', 'source-layer': 'transportation', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary']]], paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.8, 18, 7] } },
+  { id: 'v-edificio', type: 'fill', source: 'ofm', 'source-layer': 'building', minzoom: 14, layout: { visibility: 'none' }, paint: { 'fill-color': '#e6dece', 'fill-opacity': 0.85 } },
+  { id: 'v-borde', type: 'line', source: 'ofm', 'source-layer': 'boundary', layout: { visibility: 'none' }, filter: ['<=', ['get', 'admin_level'], 4], paint: { 'line-color': '#cdbfa8', 'line-width': 1, 'line-dasharray': [3, 2] } }
+);
+estiloLayers.push({ id: 'relieve', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#000000' } });
+estiloLayers.push({ id: 'v-texto', type: 'symbol', source: 'ofm', 'source-layer': 'place', layout: { visibility: 'none', 'text-field': ['coalesce', ['get', 'name:es'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 11, 14, 16], 'text-max-width': 7 }, paint: { 'text-color': '#5a5349', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
+
 const map = new maplibregl.Map({
   container: 'mapa',
   hash: true,                 // la posición/ángulo queda en la URL (compartible)
@@ -81,22 +117,8 @@ const map = new maplibregl.Map({
   style: {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources: {
-      'src-esri':     { type: 'raster', tiles: SRC.esri.tiles,     tileSize: 256, maxzoom: SRC.esri.maxzoom,     attribution: SRC.esri.attribution },
-      'src-sentinel': { type: 'raster', tiles: SRC.sentinel.tiles, tileSize: 256, maxzoom: SRC.sentinel.maxzoom, attribution: SRC.sentinel.attribution },
-      'src-osm':      { type: 'raster', tiles: SRC.osm.tiles,      tileSize: 256, maxzoom: SRC.osm.maxzoom,      attribution: SRC.osm.attribution },
-      'src-topo':     { type: 'raster', tiles: SRC.topo.tiles,     tileSize: 256, maxzoom: SRC.topo.maxzoom,     attribution: SRC.topo.attribution },
-      'dem': { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15 }
-    },
-    layers: [
-      { id: 'base-satelite', type: 'raster', source: 'src-esri' },
-      { id: 'base-sentinel', type: 'raster', source: 'src-sentinel', layout: { visibility: 'none' } },
-      { id: 'base-mapa', type: 'raster', source: 'src-osm', layout: { visibility: 'none' } },
-      { id: 'base-grises', type: 'raster', source: 'src-osm', layout: { visibility: 'none' },
-        paint: { 'raster-saturation': -1, 'raster-contrast': -0.12, 'raster-brightness-min': 0.18, 'raster-brightness-max': 0.96 } },
-      { id: 'base-terrain', type: 'raster', source: 'src-topo', layout: { visibility: 'none' } },
-      { id: 'relieve', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#000000' } }
-    ],
+    sources: estiloSources,
+    layers: estiloLayers,
     terrain: { source: 'dem', exaggeration: 1.5 },
     sky: {
       'sky-color': '#8fb8e0', 'sky-horizon-blend': 0.6,
@@ -265,15 +287,49 @@ function construirPanelCapas() {
   });
 }
 
-// Selector de base/estilo.
+// Selector de base/estilo: agrupado por soberanía.
 const selBase = document.getElementById('base');
-BASES.forEach((b) => { const o = document.createElement('option'); o.value = b.v; o.textContent = b.nombre; selBase.appendChild(o); });
-selBase.addEventListener('change', () => {
-  const sel = selBase.value;
-  BASES.forEach((b) => { if (map.getLayer(b.id)) map.setLayoutProperty(b.id, 'visibility', b.v === sel ? 'visible' : 'none'); });
-  // OpenTopoMap ya trae su propio sombreado; evitamos duplicar el hillshade.
-  if (map.getLayer('relieve')) map.setLayoutProperty('relieve', 'visibility', sel === 'terrain' ? 'none' : 'visible');
+GRUPOS.forEach((g) => {
+  const og = document.createElement('optgroup'); og.label = g;
+  TODAS_BASES.filter((b) => b.grupo === g).forEach((b) => {
+    const o = document.createElement('option'); o.value = b.v; o.textContent = b.nombre; og.appendChild(o);
+  });
+  if (og.children.length) selBase.appendChild(og);
 });
+selBase.value = BASE_DEFAULT;
+
+// Puente CSS → mapa: los colores de la base vectorial salen de tokens CSS.
+function leerPaleta(pref) {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(pref + n).trim();
+  return { fondo: g('fondo'), verde: g('verde'), agua: g('agua'), via: g('via'), viaMenor: g('via-menor'), edificio: g('edificio'), borde: g('borde'), texto: g('texto'), halo: g('halo') };
+}
+function aplicarPaleta(p) {
+  const set = (id, prop, val) => { if (val && map.getLayer(id)) map.setPaintProperty(id, prop, val); };
+  set('v-fondo', 'background-color', p.fondo);
+  set('v-verde', 'fill-color', p.verde);
+  set('v-agua', 'fill-color', p.agua);
+  set('v-waterway', 'line-color', p.agua);
+  set('v-via-menor', 'line-color', p.viaMenor);
+  set('v-via', 'line-color', p.via);
+  set('v-edificio', 'fill-color', p.edificio);
+  set('v-borde', 'line-color', p.borde);
+  set('v-texto', 'text-color', p.texto);
+  set('v-texto', 'text-halo-color', p.halo);
+}
+function aplicarBase(sel) {
+  const def = TODAS_BASES.find((b) => b.v === sel) || {};
+  const vectorOn = !!def.vector;
+  RASTER_BASES.forEach((b) => {
+    if (map.getLayer('base-' + b.v)) map.setLayoutProperty('base-' + b.v, 'visibility', (!vectorOn && b.v === sel) ? 'visible' : 'none');
+  });
+  V_LAYERS.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vectorOn ? 'visible' : 'none'); });
+  if (vectorOn) aplicarPaleta(leerPaleta(def.paleta));
+  // El relieve 3D del DEM se oculta sobre bases que ya traen su propio sombreado.
+  const traeSombra = ['topo', 'esri-relieve', 'esri-fisico', 'esri-natgeo'].includes(sel);
+  if (map.getLayer('relieve')) map.setLayoutProperty('relieve', 'visibility', traeSombra ? 'none' : 'visible');
+}
+selBase.addEventListener('change', () => aplicarBase(selBase.value));
 
 const exag = document.getElementById('exag');
 exag.addEventListener('input', () => {

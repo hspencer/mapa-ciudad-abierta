@@ -8,6 +8,28 @@
   --acento-txt: #ffffff;
   --suave: rgba(0, 0, 0, 0.05);
   --suave-fuerte: rgba(0, 0, 0, 0.09);
+
+  /* Paleta del MAPA vectorial (puente CSS→mapa): edita estos tokens y cambia el mapa.
+     Variante "Mapa" (color cálido, estilo papel). */
+  --map-fondo: #f3efe7;
+  --map-verde: #dfe7d2;
+  --map-agua: #cde0e8;
+  --map-via: #ffffff;
+  --map-via-menor: #f1e9db;
+  --map-edificio: #e6dece;
+  --map-borde: #cdbfa8;
+  --map-texto: #5a5349;
+  --map-halo: #ffffff;
+  /* Variante "Gris" (gris real, no desaturación). */
+  --mapg-fondo: #ececeb;
+  --mapg-verde: #e4e4e2;
+  --mapg-agua: #d6dadc;
+  --mapg-via: #ffffff;
+  --mapg-via-menor: #e3e3e1;
+  --mapg-edificio: #dcdcda;
+  --mapg-borde: #c4c4c2;
+  --mapg-texto: #555555;
+  --mapg-halo: #ffffff;
 }
 
 * { box-sizing: border-box; }

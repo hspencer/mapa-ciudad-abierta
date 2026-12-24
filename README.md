@@ -38,7 +38,9 @@ Abrís un archivo y funciona. El objetivo a mediano plazo es convertirlo en una
 - **Textura fotográfica drapeada** sobre el relieve (imagen satelital proyectada sobre el
   modelo de elevación → sensación de volumen fotográfico).
 - **Capas de datos GeoJSON** con encendido/apagado, etiquetas y ficha emergente.
-- **5 estilos conmutables:** Satélite (Esri), **Satélite soberano Sentinel‑2**, Mapa (OSM), **Grises** y **Relieve/terrain** (OpenTopoMap).
+- **Selector de bases/estilos** agrupado por soberanía: **vectorial propio** (*Mapa* y *Gris*,
+  estilados por nosotros con la paleta tomada de **tokens CSS**), **Sentinel‑2** (soberano),
+  abiertos (OpenTopoMap, CARTO) y varios **HD no soberanos** (familia Esri) para comparar.
 - **Exageración de volumen** ajustable y **vista inicial** restaurable.
 - **Mar aplanado:** el DEM global trae batimetría (el cañón submarino de Concón se veía
   como un "abismo"); se recorta a 0 m **en el navegador**, sin servidor extra.
@@ -52,11 +54,10 @@ Abrís un archivo y funciona. El objetivo a mediano plazo es convertirlo en una
 |---|---|---|---|
 | **Motor de render** | [MapLibre GL JS](https://maplibre.org) — render WebGL de mapas vectoriales/ráster y **terreno 3D** | `maplibre-gl@4.7.1` (vía unpkg CDN) | BSD-3-Clause |
 | **Relieve / DEM** | Teselas de elevación codificadas en **`terrarium`**, consumidas como fuente `raster-dem` | `s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` | Dominio público / abiertas |
-| **Satélite (alta res)** | Esri *World Imagery* — **propietaria**, solo prototipo | `server.arcgisonline.com/.../World_Imagery/MapServer/tile/{z}/{y}/{x}` | Atribución; no redistribuible |
-| **Satélite soberano** | **Sentinel‑2 cloudless** (EOX · datos Copernicus), ~10 m | `tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg` | CC BY‑NC‑SA |
-| **Base cartográfica** | Teselas ráster de **OpenStreetMap** | `tile.openstreetmap.org/{z}/{x}/{y}.png` | ODbL |
-| **Estilo grises** | Las **mismas** teselas OSM desaturadas en el cliente (`raster-saturation`) | (en el navegador) | ODbL |
-| **Relieve / terrain** | **OpenTopoMap** (topográfico con sombreado) | `tile.opentopomap.org/{z}/{x}/{y}.png` | CC‑BY‑SA |
+| **Base vectorial (soberana)** | **OpenFreeMap** (OpenMapTiles) — estilo propio en `js/app.js`, colores desde tokens CSS; variantes *Mapa* y *Gris* | `tiles.openfreemap.org/planet` | Libre, sin clave (ODbL) |
+| **Satélite soberano** | **Sentinel‑2 cloudless** (EOX · datos Copernicus), ~10 m | `tiles.maps.eox.at/.../s2cloudless-2024_3857/...` | CC BY‑NC‑SA |
+| **Abiertas (terceros)** | OpenTopoMap (topográfico) · CARTO (Positron/Voyager/Dark) | XYZ respectivos, sin clave | CC‑BY‑SA · © CARTO·OSM |
+| **HD (no soberanas)** | Familia **Esri** (Satélite, Topo, Calles, Relieve sombreado, Físico, NatGeo, Gris claro/oscuro) — para comparar | `server.arcgisonline.com/.../{service}/MapServer/tile/{z}/{y}/{x}` | Atribución; no redistribuible |
 | **Tipografías (glyphs)** | Fuentes PBF para las etiquetas, servidas por **OpenFreeMap** | `tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf` | Libre, sin clave |
 | **Datos propios** | Capas GeoJSON en `data/` (`EPSG:4326`) | archivos locales del repo | tuya (CC-BY sugerida) |
 
@@ -64,9 +65,11 @@ Nada de lo anterior requiere registro ni clave. Todo se carga por HTTPS directo.
 
 ### Cómo se arma el mapa (en `js/app.js`)
 
-1. **Un solo estilo MapLibre** declara las fuentes (`src-esri`, `src-sentinel`, `src-osm`,
-   `src-topo`, `dem`), las capas base (una por estilo, conmutables desde el selector), el
-   `hillshade` de relieve, el `terrain` (volumen) y el `sky` (atmósfera/niebla).
+1. **Un estilo MapLibre armado en código:** una capa ráster por base (lista `RASTER_BASES`),
+   más la **base vectorial** (`ofm` → OpenFreeMap) con su juego de capas propio (`v-*`), el
+   `dem`, el `hillshade` de relieve, el `terrain` (volumen) y el `sky`. Un **puente CSS→mapa**
+   (`leerPaleta`/`aplicarPaleta`) lee tokens `--map-*` / `--mapg-*` y pinta las capas `v-*`,
+   así el estilo del mapa se edita desde el CSS.
 2. **Terreno 3D:** `terrain: { source: 'dem', exaggeration: 1.5 }` levanta la geometría a
    partir del DEM. El `hillshade` añade sombreado.
 3. **Recorte de la batimetría:** se registra un *protocolo* propio de MapLibre
