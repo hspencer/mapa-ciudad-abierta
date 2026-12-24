@@ -53,16 +53,12 @@ const DEM_TILES = ['clampsea://s3.amazonaws.com/elevation-tiles-prod/terrarium/{
 //    estilada por nosotros; los colores salen de tokens CSS (puente CSS→mapa).
 //  · OpenTopoMap → ráster topográfico con sombreado (CC-BY-SA), terceros sin clave.
 function esriT(s) { return ['https://server.arcgisonline.com/ArcGIS/rest/services/' + s + '/MapServer/tile/{z}/{y}/{x}']; }
-function cartoT(s) { return ['a', 'b', 'c', 'd'].map((h) => `https://${h}.basemaps.cartocdn.com/${s}/{z}/{x}/{y}.png`); }
 
 // Bases RÁSTER (imágenes ya dibujadas). 'grupo' arma el selector; mezclo soberanas
 // y abiertas con opciones "HD (no soberano)" para comparar.
 const RASTER_BASES = [
   { v: 'sentinel',       grupo: 'Satélite abierto', nombre: 'Sentinel‑2 (soberano)',     tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'], maxzoom: 16, attribution: 'Sentinel‑2 cloudless 2024 · EOX (Copernicus) · CC BY‑NC‑SA' },
   { v: 'topo',           grupo: 'Abierto',          nombre: 'OpenTopoMap (topográfico)', tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png', 'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'], maxzoom: 17, attribution: '© OpenTopoMap (CC‑BY‑SA) · © OSM' },
-  { v: 'carto-positron', grupo: 'Abierto',          nombre: 'CARTO · Positron (gris)',   tiles: cartoT('light_all'),          maxzoom: 19, attribution: '© CARTO · © OSM' },
-  { v: 'carto-voyager',  grupo: 'Abierto',          nombre: 'CARTO · Voyager',           tiles: cartoT('rastertiles/voyager'), maxzoom: 19, attribution: '© CARTO · © OSM' },
-  { v: 'carto-dark',     grupo: 'Abierto',          nombre: 'CARTO · Dark Matter',       tiles: cartoT('dark_all'),           maxzoom: 19, attribution: '© CARTO · © OSM' },
   { v: 'osm',            grupo: 'Abierto',          nombre: 'OpenStreetMap',             tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'], maxzoom: 19, attribution: '© OpenStreetMap' },
   { v: 'osm-hot',        grupo: 'Abierto',          nombre: 'OSM Humanitario',           tiles: ['https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', 'https://b.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'], maxzoom: 19, attribution: '© OpenStreetMap · Humanitarian OSM Team' },
   { v: 'satelite',       grupo: 'HD (no soberano)', nombre: 'Esri · Satélite',           tiles: esriT('World_Imagery'),               maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
@@ -85,7 +81,9 @@ const VECTOR_BASES = [
   { v: 'gris', grupo: 'Vectorial (soberano)', nombre: 'Gris (vectorial)', vector: true, paleta: '--mapg-' },
   { v: 'oscuro', grupo: 'Vectorial (soberano)', nombre: 'Oscuro (vectorial)', vector: true, paleta: '--mapd-' }
 ];
-const TODAS_BASES = [...VECTOR_BASES, ...RASTER_BASES];
+// Base especial soberana: solo relieve del DEM (sin bitmap); las Cotas encima dan el "wireframe".
+const SPECIAL_BASES = [{ v: 'volumen', grupo: 'Vectorial (soberano)', nombre: 'Volumen (relieve)', relieve: true }];
+const TODAS_BASES = [...VECTOR_BASES, ...SPECIAL_BASES, ...RASTER_BASES];
 const GRUPOS = ['Vectorial (soberano)', 'Satélite abierto', 'Abierto', 'HD (no soberano)'];
 const BASE_DEFAULT = 'satelite';
 
@@ -106,6 +104,8 @@ const estiloSources = {
   'dem': { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15 }
 };
 const estiloLayers = [];
+// Fondo sólido para la base "Volumen" (relieve sin bitmap): se drapea sobre el terreno.
+estiloLayers.push({ id: 'relieve-bg', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#e9e4da' } });
 RASTER_BASES.forEach((b) => {
   estiloSources['r-' + b.v] = { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
   estiloLayers.push({ id: 'base-' + b.v, type: 'raster', source: 'r-' + b.v, layout: { visibility: b.v === BASE_DEFAULT ? 'visible' : 'none' } });
@@ -362,14 +362,19 @@ function aplicarPaleta(p) {
 function aplicarBase(sel) {
   const def = TODAS_BASES.find((b) => b.v === sel) || {};
   const vectorOn = !!def.vector;
+  const relieveOn = !!def.relieve;
   RASTER_BASES.forEach((b) => {
-    if (map.getLayer('base-' + b.v)) map.setLayoutProperty('base-' + b.v, 'visibility', (!vectorOn && b.v === sel) ? 'visible' : 'none');
+    if (map.getLayer('base-' + b.v)) map.setLayoutProperty('base-' + b.v, 'visibility', (!vectorOn && !relieveOn && b.v === sel) ? 'visible' : 'none');
   });
   V_LAYERS.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vectorOn ? 'visible' : 'none'); });
   if (vectorOn) aplicarPaleta(leerPaleta(def.paleta));
-  // El relieve 3D del DEM se oculta sobre bases que ya traen su propio sombreado.
+  if (map.getLayer('relieve-bg')) map.setLayoutProperty('relieve-bg', 'visibility', relieveOn ? 'visible' : 'none');
+  // Hillshade: fuerte en modo Volumen; suave en el resto; oculto donde la base ya trae sombreado.
   const traeSombra = ['topo', 'esri-relieve', 'esri-fisico', 'esri-natgeo'].includes(sel);
-  if (map.getLayer('relieve')) map.setLayoutProperty('relieve', 'visibility', traeSombra ? 'none' : 'visible');
+  if (map.getLayer('relieve')) {
+    map.setLayoutProperty('relieve', 'visibility', traeSombra ? 'none' : 'visible');
+    map.setPaintProperty('relieve', 'hillshade-exaggeration', relieveOn ? 0.85 : 0.45);
+  }
 }
 selBase.addEventListener('change', () => aplicarBase(selBase.value));
 
