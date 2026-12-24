@@ -130,6 +130,7 @@ input[type="range"] { width: 100%; accent-color: var(--acento); }
 .accion:hover { background: var(--suave-fuerte); }
 .btns { display: flex; gap: 5px; margin-top: 6px; }
 .accion.mini { flex: 1; padding: 6px 4px; font-size: 12px; }
+.grid-vistas { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 
 #atribucion {
   position: absolute; bottom: 0; right: 0; z-index: 10;

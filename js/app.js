@@ -7,7 +7,15 @@
  * ------------------------------------------------------------------ */
 
 // Vista inicial sobre la Ciudad Abierta (Ritoque).
-const VISTA_INICIAL = { center: [-71.506678, -32.89018], zoom: 17.06, pitch: 71, bearing: 58 };
+const VISTA_INICIAL = { center: [-71.506598, -32.883065], zoom: 15.29, bearing: 55.6, pitch: 56 };
+
+// Vistas con nombre (botones). Formato del hash de MapLibre: zoom/lat/lng/bearing/pitch.
+const VISTAS = [
+  { nombre: 'La Vega',    center: [-71.504766, -32.885565], zoom: 17.91, bearing: -169.2, pitch: 58 },
+  { nombre: 'Cementerio', center: [-71.5007789, -32.8905452], zoom: 18.78, bearing: 90.7, pitch: 58 },
+  { nombre: 'Parte alta', center: [-71.496277, -32.887921], zoom: 15.95, bearing: -71.7, pitch: 59 },
+  { nombre: 'Lado norte', center: [-71.505933, -32.879056], zoom: 16.18, bearing: -14.4, pitch: 55 }
+];
 
 // --- Fuentes de datos abiertas (sin clave) -------------------------------
 // DEM abierto codificado en "terrarium" (Mapzen/AWS Open Data, dominio público).
@@ -340,6 +348,16 @@ exag.addEventListener('input', () => {
 
 document.getElementById('reset').addEventListener('click', () => {
   map.easeTo({ ...VISTA_INICIAL, duration: 1200 });
+});
+
+// Vistas con nombre: botones que vuelan a cada encuadre.
+const contVistas = document.getElementById('vistas');
+if (contVistas) VISTAS.forEach((v) => {
+  const b = document.createElement('button');
+  b.className = 'accion mini';
+  b.textContent = v.nombre;
+  b.addEventListener('click', () => map.flyTo({ center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch, duration: 1600 }));
+  contVistas.appendChild(b);
 });
 
 document.getElementById('panel-toggle').addEventListener('click', () => {
