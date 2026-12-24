@@ -11,6 +11,7 @@ const VISTA_INICIAL = { center: [-71.506598, -32.883065], zoom: 15.29, bearing: 
 
 // Vistas con nombre (botones). Formato del hash de MapLibre: zoom/lat/lng/bearing/pitch.
 const VISTAS = [
+  { nombre: 'Inicio',      ...VISTA_INICIAL },
   { nombre: 'Hospederías', center: [-71.5069, -32.890136], zoom: 18.12, bearing: 74.4, pitch: 50 },
   { nombre: 'La Vega',     center: [-71.504766, -32.885565], zoom: 17.91, bearing: -169.2, pitch: 58 },
   { nombre: 'Cementerio',  center: [-71.5007789, -32.8905452], zoom: 18.78, bearing: 90.7, pitch: 58 },
@@ -62,6 +63,8 @@ const RASTER_BASES = [
   { v: 'carto-positron', grupo: 'Abierto',          nombre: 'CARTO · Positron (gris)',   tiles: cartoT('light_all'),          maxzoom: 19, attribution: '© CARTO · © OSM' },
   { v: 'carto-voyager',  grupo: 'Abierto',          nombre: 'CARTO · Voyager',           tiles: cartoT('rastertiles/voyager'), maxzoom: 19, attribution: '© CARTO · © OSM' },
   { v: 'carto-dark',     grupo: 'Abierto',          nombre: 'CARTO · Dark Matter',       tiles: cartoT('dark_all'),           maxzoom: 19, attribution: '© CARTO · © OSM' },
+  { v: 'osm',            grupo: 'Abierto',          nombre: 'OpenStreetMap',             tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'], maxzoom: 19, attribution: '© OpenStreetMap' },
+  { v: 'osm-hot',        grupo: 'Abierto',          nombre: 'OSM Humanitario',           tiles: ['https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', 'https://b.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'], maxzoom: 19, attribution: '© OpenStreetMap · Humanitarian OSM Team' },
   { v: 'satelite',       grupo: 'HD (no soberano)', nombre: 'Esri · Satélite',           tiles: esriT('World_Imagery'),               maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
   { v: 'esri-topo',      grupo: 'HD (no soberano)', nombre: 'Esri · Topográfico',        tiles: esriT('World_Topo_Map'),              maxzoom: 19, attribution: 'Esri' },
   { v: 'esri-calles',    grupo: 'HD (no soberano)', nombre: 'Esri · Calles',             tiles: esriT('World_Street_Map'),            maxzoom: 19, attribution: 'Esri' },
@@ -69,7 +72,8 @@ const RASTER_BASES = [
   { v: 'esri-fisico',    grupo: 'HD (no soberano)', nombre: 'Esri · Físico',             tiles: esriT('World_Physical_Map'),          maxzoom: 8,  attribution: 'Esri' },
   { v: 'esri-natgeo',    grupo: 'HD (no soberano)', nombre: 'Esri · NatGeo',             tiles: esriT('NatGeo_World_Map'),            maxzoom: 16, attribution: 'Esri, National Geographic' },
   { v: 'esri-gris',      grupo: 'HD (no soberano)', nombre: 'Esri · Gris claro',         tiles: esriT('Canvas/World_Light_Gray_Base'), maxzoom: 16, attribution: 'Esri' },
-  { v: 'esri-oscuro',    grupo: 'HD (no soberano)', nombre: 'Esri · Gris oscuro',        tiles: esriT('Canvas/World_Dark_Gray_Base'),  maxzoom: 16, attribution: 'Esri' }
+  { v: 'esri-oscuro',    grupo: 'HD (no soberano)', nombre: 'Esri · Gris oscuro',        tiles: esriT('Canvas/World_Dark_Gray_Base'),  maxzoom: 16, attribution: 'Esri' },
+  { v: 'esri-ocean',     grupo: 'HD (no soberano)', nombre: 'Esri · Océano',             tiles: esriT('Ocean/World_Ocean_Base'),       maxzoom: 13, attribution: 'Esri, GEBCO, NOAA' }
 ];
 
 // Base VECTORIAL soberana: teselas OpenFreeMap (OpenMapTiles), estilo propio en V_LAYERS,
@@ -78,7 +82,8 @@ const OFM_TILEJSON = 'https://tiles.openfreemap.org/planet';
 const V_LAYERS = ['v-fondo', 'v-area', 'v-verde', 'v-agua', 'v-waterway', 'v-via-menor', 'v-via', 'v-edificio', 'v-borde', 'v-texto', 'v-via-texto'];
 const VECTOR_BASES = [
   { v: 'mapa', grupo: 'Vectorial (soberano)', nombre: 'Mapa (vectorial)', vector: true, paleta: '--map-' },
-  { v: 'gris', grupo: 'Vectorial (soberano)', nombre: 'Gris (vectorial)', vector: true, paleta: '--mapg-' }
+  { v: 'gris', grupo: 'Vectorial (soberano)', nombre: 'Gris (vectorial)', vector: true, paleta: '--mapg-' },
+  { v: 'oscuro', grupo: 'Vectorial (soberano)', nombre: 'Oscuro (vectorial)', vector: true, paleta: '--mapd-' }
 ];
 const TODAS_BASES = [...VECTOR_BASES, ...RASTER_BASES];
 const GRUPOS = ['Vectorial (soberano)', 'Satélite abierto', 'Abierto', 'HD (no soberano)'];
@@ -344,10 +349,6 @@ function aplicarBase(sel) {
   if (map.getLayer('relieve')) map.setLayoutProperty('relieve', 'visibility', traeSombra ? 'none' : 'visible');
 }
 selBase.addEventListener('change', () => aplicarBase(selBase.value));
-
-document.getElementById('reset').addEventListener('click', () => {
-  map.easeTo({ ...VISTA_INICIAL, duration: 1200 });
-});
 
 // Vistas con nombre: botones que vuelan a cada encuadre.
 const contVistas = document.getElementById('vistas');

@@ -32,6 +32,17 @@
   --mapg-borde: #c4c4c2;
   --mapg-texto: #555555;
   --mapg-halo: #ffffff;
+  /* Variante "Oscuro". */
+  --mapd-fondo: #1c1f24;
+  --mapd-area: #23272e;
+  --mapd-verde: #222a24;
+  --mapd-agua: #141b22;
+  --mapd-via: #4a5160;
+  --mapd-via-menor: #2b2f37;
+  --mapd-edificio: #262a31;
+  --mapd-borde: #3a3f48;
+  --mapd-texto: #c9cdd4;
+  --mapd-halo: #14161a;
 }
 
 * { box-sizing: border-box; }
